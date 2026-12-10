@@ -650,15 +650,55 @@ S.dl={save:async function(o){var u=URL.createObjectURL(o.data),a=document.create
 
 /* ---------- ingreso y arranque ---------- */
 function showLogin(msg){$('#app').hidden=true;$('#login').hidden=false;$('#login-msg').textContent=msg||''}
+
 async function enter(user){
-  var r=await S.sb.from('perfiles').select('rol').eq('user_id',user.id).maybeSingle();
-  S.rol=r.data?r.data.rol:'pendiente';S.email=user.email;
-  if(['admin','secretaria','consulta'].indexOf(S.rol)<0){await S.sb.auth.signOut();showLogin('Tu usuario todavía no tiene acceso. Pedile al administrador que lo habilite.');return}
-  S.canWrite=S.rol==='admin'||S.rol==='secretaria';S.db=mkDb(S.sb);
-  $('#login').hidden=true;$('#app').hidden=false;
-  renderFilters();renderList();renderDetail();banner();applyMode();
+  var r = await S.sb
+    .from('perfiles')
+    .select('user_id,email,rol')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  // Mostrar el error real de Supabase
+  if (r.error) {
+    console.error('Error al consultar perfiles:', r.error);
+    await S.sb.auth.signOut();
+    showLogin('Error al verificar permisos: ' + r.error.message);
+    return;
+  }
+
+  if (!r.data) {
+    await S.sb.auth.signOut();
+    showLogin('No se encontró tu perfil en la tabla perfiles.');
+    return;
+  }
+
+  S.rol = r.data.rol;
+  S.email = user.email;
+
+  if (['admin','secretaria','consulta'].indexOf(S.rol) < 0) {
+    await S.sb.auth.signOut();
+    showLogin('Tu usuario todavía no tiene acceso. Rol encontrado: ' + S.rol);
+    return;
+  }
+
+  S.canWrite = S.rol === 'admin' || S.rol === 'secretaria';
+  S.db = mkDb(S.sb);
+
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+
+  renderFilters();
+  renderList();
+  renderDetail();
+  banner();
+  applyMode();
+
   await loadAll();
-  setInterval(function(){if(!document.hidden&&!S.saving&&!S.dirty)loadAll()},20000)}
+
+  setInterval(function(){
+    if (!document.hidden && !S.saving && !S.dirty) loadAll();
+  }, 20000);
+}
 $('#login-form').addEventListener('submit',async function(e){e.preventDefault();
   var b=$('#lg-btn');b.disabled=true;$('#login-msg').textContent='';
   var r=await S.sb.auth.signInWithPassword({email:$('#lg-mail').value.trim(),password:$('#lg-pass').value});
