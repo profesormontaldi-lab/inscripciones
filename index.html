@@ -638,7 +638,14 @@ function mkDb(sb){
     doc:function(){return {set:async function(d){chk(await sb.from('config').upsert({key:'recibos',data:d}))}}}}}
 async function loadAll(){
   var a=await S.sb.from('alumnos').select('id,data'),r=await S.sb.from('recibos').select('data'),c=await S.sb.from('config').select('data').eq('key','recibos').maybeSingle();
-  if(a.error||r.error){S.slow=true;banner();return}
+if(a.error||r.error||c.error){
+  console.error('Error alumnos:',a.error);
+  console.error('Error recibos:',r.error);
+  console.error('Error configuración:',c.error);
+  S.slow=true;
+  banner();
+  return;
+}
   S.slow=false;banner();
   S.over=new Map((a.data||[]).map(function(x){return [x.id,x.data]}));
   S.recibos=(r.data||[]).map(function(x){return x.data});
